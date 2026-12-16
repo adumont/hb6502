@@ -38,6 +38,9 @@ FPPFLAGS ?=
 %.f.p: %.f .f.ppflags
 	cpp -P -traditional-cpp $(FPPFLAGS) $< > $@
 
+# bootstrap.f includes ski.f
+bootstrap.f.p: ski.f
+
 # Minify the bootstrap code (remove \ comments and empty lines)
 %.f.min: %.f.p
 	sed -e 's/ \\ .*//; s/^\\ .*//; s/^\s*//' $< | grep -v '^\s*$$' > $@

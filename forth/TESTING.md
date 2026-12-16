@@ -109,7 +109,7 @@ First arg ends up deepest on the stack — so `(END, I)` matches *DO's layout.
 | `reset_stack()`                  | X = `DTOP_VALUE`                |
 | `peek(addr)` / `poke(addr, val)` | Read/write single byte          |
 | `execute('NAME')`                | Run a single Forth word         |
-| `execute_thread(cells)`          | Run a multi-cell thread         |
+| `execute_thread(cells, timeout)` | Run a multi-cell thread. `timeout`: max CPU steps (default 100000) |
 | `set_return_stack(*values)`      | Set up hardware (return) stack  |
 
 ## Memory map used by tests

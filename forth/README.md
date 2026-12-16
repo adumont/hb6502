@@ -31,10 +31,13 @@
 		- [Fibonacci Numbers](#fibonacci-numbers)
 		- [Fibonacci Sequence (Double Version)](#fibonacci-sequence-double-version)
 		- [Cellular Automaton](#cellular-automaton)
+		- [SKI combinator calculus](#ski-combinator-calculus)
 - [How to build](#how-to-build)
 	- [Build for the hardware](#build-for-the-hardware)
 	- [Build for py65 simulator](#build-for-py65-simulator)
 		- [Options of the emulator](#options-of-the-emulator)
+	- [Build flags](#build-flags)
+	- [Run the tests](#run-the-tests)
 	- [Step by step debugger](#step-by-step-debugger)
 - [References](#references)
 
@@ -286,6 +289,7 @@ Full word-by-word documentation of AlexForth. Each section links to a detailed f
 - **[doc/number.md](doc/number.md)** — Number parsing and base: BASE, DEC, HEX, OCT, BIN, NUMBER, mulG2xBASE
 - **[doc/system.md](doc/system.md)** — System words: ABORT, CLS, BREAK, STATE (?EXEC), MODE, NMI, RESET, system vectors
 - **[doc/bootstrap.md](doc/bootstrap.md)** — High-level words defined in `bootstrap.f`
+- **[doc/Y-combinator-guide.md](doc/Y-combinator-guide.md)** — Recursion with the optional SKI combinators (`ski.f`): Y, Z, factorial, Fibonacci
 - **[doc/disambiguation.md](doc/disambiguation.md)** — Disambiguation of confusing word pairs (`COMPILE,` vs `POSTPONE`, `LITERAL` vs `LIT`, `;` vs `EXIT`, and more)
 
 Each word is documented with its stack effect, description, and implementation notes (assembly or threaded code).
@@ -304,6 +308,7 @@ AlexFORTH source code is split into two files, to facilitate a two stages compil
   - macro to create words header and linking/threading the dictionary, like `CString`, `defword` and `noheader`
   - defines to tweak the compilation process and allow a different behaviour wether we are in Stage 1 (building for the host) or Stage 2 (building for the end target)
 - `bootstrap.f`: this file written in AlexFORTH contains the definition of more words that will be added to AlexFORTH core dictionary during compilation. This file allow for extending AlexFORTH by simply writing FORTH code.
+- `ski.f`: optional [SKI combinator calculus](#ski-combinator-calculus) extension, included by `bootstrap.f` when enabled with a [build flag](#build-flags).
 
 ## One stage compilation process
 
@@ -504,6 +509,34 @@ Now run for example `2E fib-seq`, to print the Fibonacci numbers from Fib(0) up 
 
 Code here: [Cellular Automaton in (my) FORTH](https://gist.github.com/adumont/5efc97e5603ceb1d75d79cfcbfc91bd7)
 
+### SKI combinator calculus
+
+`ski.f` adds the S, K and I combinators, plus booleans, Church numerals and recursion built on top of them. It's not included by default, see [Build flags](#build-flags):
+
+```
+make run FPPFLAGS="-DBOOTSTRAP_SKI -DBOOTSTRAP_TEST_SKI"
+```
+
+`)` applies the function on top of the stack to the argument below it: `x f )` is `f x`. `))` and `)))` apply it two and three times. `CN` converts a Church numeral into a regular integer:
+
+```
+CN THREE TWO ADD )) )) .
+0005
+
+CN FOUR FACTORIAL ))) .
+0018
+
+GC
+CN THREE TWO ADD )) FACTORIAL ))) .
+0078
+```
+
+Results are in hexadecimal by default: `0018` is 24 (4!) and `0078` is 120 (5!).
+
+Every calculation compiles new words in RAM. Run `GC` to free it (it also forgets the words you have defined), and `FREE` to see how much is left.
+
+See the [Y combinator guide](doc/Y-combinator-guide.md) to learn how recursion works here.
+
 # How to build
 
 ## Build for the hardware
@@ -530,6 +563,7 @@ Instructions to build and run the forth.bin in the py65 simulator:
 - `make emu` will build the `forth-emu.bin` image suitable for the 6502 emulator
 - `make` or `make run` will run the `forth-emu.bin` in the emulator
 - `make debug` will run the `forth-emu.bin` in the step by step debugger
+- `make clean` will remove all the generated files
 
 ### Options of the emulator
 
@@ -546,6 +580,30 @@ optional arguments:
   -a ADDR, --addr ADDR  address to load to
   -l LOAD, --load LOAD  forth program to load
 ```
+
+## Build flags
+
+`bootstrap.f` goes through the C preprocessor, so it can use `#ifdef` and `#include`. Use `FPPFLAGS` to enable optional words:
+
+| Flag                   | Adds                                                                                           |
+| ---------------------- | ---------------------------------------------------------------------------------------------- |
+| `-DBOOTSTRAP_SKI`      | `ski.f`: `)`, `S`, `K`, `I`, `KI`, `C`, `Y`, and the booleans `T` and `F`                       |
+| `-DBOOTSTRAP_TEST_SKI` | Boolean operations, Church numerals, pairs, `FACTORIAL`, `FIBONACCI`, `Z`... Needs the previous one |
+
+```
+make run FPPFLAGS="-DBOOTSTRAP_SKI -DBOOTSTRAP_TEST_SKI"
+```
+
+It works with any target (`emu`, `run`, `debug`, `hw`...). Pass the flags every time: running `make` without them builds again without those words.
+
+Notice that these words hide some of the standard ones:
+- `I` is no longer the index of a `DO` loop. Use `R@` instead.
+- `C` and `F` are no longer hexadecimal digits. Use `0C` and `0F` instead.
+- With `-DBOOTSTRAP_TEST_SKI`, `NOT`, `AND` and `OR` work on combinators, not on integers.
+
+## Run the tests
+
+`make test` builds the emulator image with both SKI flags and runs the test suite. See [TESTING.md](TESTING.md).
 
 ## Step by step debugger
 
