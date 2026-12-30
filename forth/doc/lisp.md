@@ -8,14 +8,14 @@ There are two ways of using it:
 
 | | How | Free pairs |
 |---|---|---|
-| In ROM | `make lisp` runs it in the emulator. `make flash FPPFLAGS=-DBOOTSTRAP_LISP` builds the image and flashes it. | 2315 |
-| In RAM | `make lisp.f.min`, and send that file to a running AlexForth. No need to flash the EEPROM. | 971 |
+| In ROM | `make lisp` runs it in the emulator. `make flash FPPFLAGS=-DBOOTSTRAP_LISP` builds the image and flashes it. | 2251 |
+| In RAM | `make lisp.f.min`, and send that file to a running AlexForth. No need to flash the EEPROM. | 907 |
 
 Then type `LISP` to enter and `(bye)` to go back to Forth. Everything defined is still there when entering again.
 
 ```
 ok LISP
-AlexForth LISP. Free pairs: 2315
+AlexForth LISP. Free pairs: 2251
 > (define (fact n) (if (< n 2) 1 (* n (fact (- n 1)))))
 fact
 > (fact 7)
