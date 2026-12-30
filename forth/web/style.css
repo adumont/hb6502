@@ -44,6 +44,10 @@ button:hover, select:hover { border-color: var(--ink); }
 :is(button, select, a):focus-visible { outline: 3px solid var(--wire); outline-offset: 2px; }
 select { background: var(--board); max-width: 100%; }
 
+#flavours { display: flex; }
+#flavours button { min-width: 84px; border-radius: 0; margin-left: -1px; font-weight: 600; }
+#flavours button[aria-pressed="true"] { background: var(--lcd); border-color: var(--lcd); color: var(--lcd-text); }
+
 main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; }
 #terminal {
   position: relative;
@@ -95,4 +99,6 @@ footer { padding-block: 24px; }
 @media (max-width: 480px) {
   h1 { font-size: 32px; }
   #terminal { padding: 12px; border-width: 6px; font-size: 14px; }
+  #flavours { width: 100%; }
+  #flavours button { flex: 1; }
 }

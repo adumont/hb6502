@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { CLOCK, Machine } from "./machine.js";
-import { EXAMPLES } from "./examples.js";
-import { ROM } from "./rom.js";
+import { FLAVOURS, REPO } from "./examples.js";
+import { ROMS } from "./roms.js";
 
 const $ = (id) => document.getElementById(id);
 const hex = (v, digits) => v.toString(16).toUpperCase().padStart(digits, "0");
@@ -13,6 +13,7 @@ const MAX_LINES = 1000;
 const DTOP = 0xf4; // The data stack grows down from here, X points to the next free cell
 const RAM_SIZE = 0x4000;
 
+let flavour;
 let machine;
 
 // ---------------------------------------------------------------- Screen
@@ -125,13 +126,15 @@ terminal.addEventListener("click", () => {
 function boot() {
   clearScreen();
   typed = keyboard.value = "";
-  const rom = Uint8Array.from(atob(ROM), (char) => char.charCodeAt(0));
+  const rom = Uint8Array.from(atob(ROMS[flavour]), (char) => char.charCodeAt(0));
   machine = new Machine(rom, output);
+  machine.send(FLAVOURS[flavour].start);
 }
 
 function interrupt() {
   typed = keyboard.value = "";
   machine.nmi();
+  machine.send(FLAVOURS[flavour].start);
 }
 
 const ram = $("ram").getContext("2d");
@@ -198,13 +201,32 @@ function frame(now) {
 
 // -------------------------------------------------------------- Controls
 
-$("examples").append(...EXAMPLES.map(({ name, code }) => {
+function show(name) {
+  flavour = name;
+  const { about, doc, examples } = FLAVOURS[name];
+  for (const button of $("flavours").children) {
+    button.setAttribute("aria-pressed", button.dataset.name === name);
+  }
+  $("about").textContent = about;
+  $("doc").textContent = doc[0];
+  $("doc").href = REPO + doc[1];
+  $("examples").replaceChildren(...examples.map((example) => {
+    const button = document.createElement("button");
+    button.textContent = example.name;
+    button.title = example.code;
+    button.onclick = () => run(example.code);
+    return button;
+  }));
+  boot();
+}
+
+for (const [name, { name: label }] of Object.entries(FLAVOURS)) {
   const button = document.createElement("button");
-  button.textContent = name;
-  button.title = code;
-  button.onclick = () => run(code);
-  return button;
-}));
+  button.textContent = label;
+  button.dataset.name = name;
+  button.onclick = () => { location.hash = name; };
+  $("flavours").append(button);
+}
 
 $("break").onclick = interrupt;
 $("reset").onclick = boot;
@@ -215,6 +237,14 @@ $("file").onchange = async (event) => {
   event.target.value = "";
 };
 
-boot();
+const fromHash = () => {
+  const name = location.hash.slice(1);
+  return Object.hasOwn(FLAVOURS, name) ? name : "forth";
+};
+addEventListener("hashchange", () => {
+  if (fromHash() !== flavour) show(fromHash());
+});
+
+show(fromHash());
 requestAnimationFrame(frame);
 if (matchMedia("(hover: hover)").matches) keyboard.focus({ preventScroll: true });

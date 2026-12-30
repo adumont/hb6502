@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CPU65C02 } from "./cpu65c02.js";
-import { EXAMPLES } from "./examples.js";
+import { FLAVOURS } from "./examples.js";
 import { Machine } from "./machine.js";
-import { ROM } from "./rom.js";
+import { ROMS } from "./roms.js";
 
 const ORG = 0x1000;
 
@@ -60,28 +60,40 @@ const EXPECTED = {
   Fibonacci: /\n46368 ok $/,
   "Factors of a number": /\n1 2 3 4 5 6 8 9 10 12 15 18 20 24 30 36 40 45 60 72 90 120 180 360 ok $/,
   "Decompile a word": /COLON\n.* DUP\n.* \*\n.* EXIT\nok $/,
+  "Identity from S and K": /\nTRUE ok $/,
+  "Boolean logic": /\nFALSE ok .*\nFALSE ok .*\nTRUE ok $/,
+  "Two plus three": /\n0005 ok $/,
+  "Three times four": /\n12 ok $/,
+  "Is it zero?": /\nTRUE ok .*\nFALSE ok $/,
+  Factorial: /\n5040\n> $/,
+  "A counter closure": /\n\(1 2 3\)\n> $/,
+  "Prime numbers": /\n\(2 3 5 7 11 13 17 19 23 29 31 37 41 43 47\)\n> $/,
+  "Towers of Hanoi": /\n(\(\w+ -> \w+\)\n){7}nil\n> $/,
+  "SKI, now in Lisp": /\nhello\n> $/,
 };
 
-test("ROM", async (t) => {
-  let out = "";
-  const machine = new Machine(Buffer.from(ROM, "base64"), (c) => { out += String.fromCharCode(c); });
-  const send = (text) => {
-    out = "";
-    machine.send(text);
-    machine.run(200e6);
-    assert.ok(machine.idle, `No answer to ${text}. Output: ${out}`);
-    return out.replaceAll("\r", "");
-  };
-  assert.match(send(""), /ALEXFORTH/);
-  // All in the same machine, twice, as somebody may click on them in any order
-  for (const { name, code } of [...EXAMPLES, ...EXAMPLES]) {
-    await t.test(name, () => assert.match(send(code + "\n"), EXPECTED[name]));
-  }
-  await t.test("break stops a program", () => {
-    machine.send(": FOREVER BEGIN AGAIN ; FOREVER\n");
-    machine.run(5e6);
-    assert.ok(!machine.idle);
-    machine.nmi();
-    assert.match(send(""), /ALEXFORTH[^]*ok $/);
+for (const [name, { start, examples }] of Object.entries(FLAVOURS)) {
+  test(`${name} ROM`, async (t) => {
+    let out = "";
+    const machine = new Machine(Buffer.from(ROMS[name], "base64"), (c) => { out += String.fromCharCode(c); });
+    const send = (text) => {
+      out = "";
+      machine.send(text);
+      machine.run(200e6);
+      assert.ok(machine.idle, `No answer to ${text}. Output: ${out}`);
+      return out.replaceAll("\r", "");
+    };
+    assert.match(send(start), /ALEXFORTH/);
+    // All in the same machine, twice, as somebody may click on them in any order
+    for (const { name: title, code } of [...examples, ...examples]) {
+      await t.test(title, () => assert.match(send(code + "\n"), EXPECTED[title]));
+    }
+    await t.test("break stops a program", () => {
+      machine.send(name === "lisp" ? "(while t)\n" : ": FOREVER BEGIN AGAIN ; FOREVER\n");
+      machine.run(5e6);
+      assert.ok(!machine.idle);
+      machine.nmi();
+      assert.match(send(start), start ? /> $/ : /ok $/);
+    });
   });
-});
+}
