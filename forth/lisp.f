@@ -23,14 +23,15 @@ HEX
 \   10 (hex) arithmetic: 2-arg xt, folded over any number of args
 \ 2 is also the value of an unbound symbol.
 \
-\ RAM:  HERE.. symbols | SLIM Lisp stack | LLIM marks | HBASE heap | HEND
+\ RAM:  HERE.. symbols | SLIM Lisp stack | MBASE marks | HBASE heap | HEND
 
 #ifdef BOOTSTRAP_LISP
 >RAM
 #endif
 
 VARIABLE SLIM   \ end of the symbol area = start of the Lisp stack
-VARIABLE LLIM   \ end of the Lisp stack = start of the GC marks
+VARIABLE LLIM   \ end of the Lisp stack (page aligned)
+VARIABLE MBASE  \ start of the GC marks, some bytes after LLIM (see LENTER)
 VARIABLE HBASE  \ heap start (page aligned)
 VARIABLE HEND   \ heap end (page aligned)
 VARIABLE MOFF   \ the mark byte of the pair at p is at p/4 + MOFF
@@ -93,7 +94,9 @@ CODE L> ( -- x )
   CA C,                  \ DEX
 ;CODE
 
-\ Moves the return address to the Lisp stack. Runs (OVF) if it's full
+\ Moves the return address to the Lisp stack. Runs (OVF) if it's full.
+\ >L doesn't check, to be faster: what a word pushes before calling another
+\ recursive word (4 cells at most) can go past LLIM. MBASE leaves room for it.
 CODE LENTER ( -- )
   A5 C, 05 C,            \ LDA LP+1
   CD C, LLIM 1+ ,        \ CMP LL1
@@ -388,16 +391,20 @@ CODE MARK ( x -- f ) \ true if we ran out of Lisp stack
 
 \ Clear n pages. CMOVE copies downwards, so it drags the 0 along each page
 : ERASEP ( addr pages -- )
-  0 DO DUP FF + 0 SWAP C! DUP 1+ OVER FF CMOVE 100 + LOOP DROP ;
+  0 ?DO DUP FF + 0 SWAP C! DUP 1+ OVER FF CMOVE 100 + LOOP DROP ;
 
 : LGC ( -- )
-  LLIM @ HBASE @ OVER - 100 / ERASEP
+  \ If we run out of stack while marking, the marks are no good. With the heap
+  \ looking full, the next CONS will do the GC again instead of using them
+  HEND @ 6 !
+  MBASE @ HBASE @ LLIM @ - 100 / 1 - ERASEP     \ up to the last page or less
+  HBASE @ 100 - 1 ERASEP                        \ the last page
   0 LIVE !
   SYMS @ BEGIN DUP WHILE DUP 2 - @ MARK! @ REPEAT DROP
   4 @ SLIM @ MARKS
   DTOP 2+ SP@ 2+ MARKS
   ENV @ MARK!
-  HBASE @ 6 !  LLIM @ 8 !
+  HBASE @ 6 !  MBASE @ 8 !
 ;
 
 : CONS ( a b -- p )
@@ -895,10 +902,10 @@ E B, L-FORTH forth      8 B, L-ROOM room        8 B, L-BYE bye
   HERE 6FF + FF00 AND SLIM !    \ at least 1.5KB for symbols
   SLIM @ 600 + LLIM !           \ 1.5KB of Lisp stack
   BP @ 80 - FF00 AND HEND !     \ leave some room for Forth locals
-  HEND @ LLIM @ - 100 /         ( pages )
-  4 * 5 / 100 *                 \ 4/5 heap, 1/5 marks (1 byte per pair)
+  LLIM @ 20 + MBASE !
+  HEND @ MBASE @ - 140 / 100 *  \ each page of heap needs 40 bytes of marks
   HEND @ SWAP - HBASE !
-  LLIM @ HBASE @ 2/ 2/ - MOFF !
+  MBASE @ HBASE @ 2/ 2/ - MOFF !
   LRESET LGC
   BUILTINS BEGIN DUP C@ ?DUP WHILE      ( entry tag )
     OVER 1+ @ CONS OVER 3 + COUNT MKSYM !

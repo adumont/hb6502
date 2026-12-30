@@ -96,7 +96,8 @@ Zero page `$00-$03` is kept at 0, so the car and cdr of `nil` are `nil` without 
 ```
 HERE     symbols, at least 1.5KB. They grow with HERE
 SLIM     Lisp stack, 1.5KB
-LLIM     GC marks, 1 byte per pair
+LLIM     32 bytes of margin for the Lisp stack
+MBASE    GC marks, 1 byte per pair
 HBASE    heap
 HEND     256 bytes for Forth local variables
 $4000
@@ -107,6 +108,8 @@ Forth words defined after entering the Lisp share the space with the symbols.
 ### Lisp stack
 
 The 256 bytes of the 6502 stack are not enough for a recursive `EVAL`. Words defined with `L:` and `;L` move their return address to a stack in RAM, where they also keep their values with `>L` and `L>`. `(+ 1 (f (- n 1)))` takes 8 bytes per level, so it can recurse some 180 levels deep. Tail calls take none.
+
+Only `L:` words check that there's room left, when they are entered. `>L` doesn't, to be faster, so a word may write a few bytes past `LLIM` before the overflow is detected. That's what the margin is for: a word can push up to 16 cells between one `L:` word and the next.
 
 `LP`, the pointer to this stack, and the two allocation pointers are at `$04-$09` in zero page. That's the far end of the data stack, which never gets that deep.
 

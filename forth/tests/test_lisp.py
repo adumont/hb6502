@@ -49,13 +49,17 @@ class Repl(ForthTestVM):
         return out[len(expr) + 1 : -3]
 
 
-@pytest.fixture(scope="module")
-def lisp():
+def start():
     vm = Repl()
     assert vm.send("LISP\n").endswith("> ")
     for line in PRELUDE.strip().splitlines():
         assert not vm.ev(line).startswith("?")
     return vm
+
+
+@pytest.fixture(scope="module")
+def lisp():
+    return start()
 
 
 @pytest.mark.parametrize(
@@ -187,6 +191,41 @@ def test_gc(lisp):
     lisp.ev("(setq r nil)")
     assert abs(int(lisp.ev("(room)")) - room) < 20
     assert lisp.ev("(sum l)") == "5050"
+
+
+def check_heap(lisp):
+    """Broken builtins or lists mean that pairs in use were given away."""
+    assert lisp.ev("(if (cond ((and 1 (or nil 2)) 3)) '(a b) 5)") == "(a b)"
+    assert lisp.ev("(cons 1 (cons 2 '(3)))") == "(1 2 3)"
+    assert lisp.ev("(sum l)") == "210"
+
+
+def test_stack_overflow_spares_marks():
+    # The nesting changes which words are running when the stack gets full
+    vm = start()
+    vm.ev("(define l (range 1 20))")
+    vm.ev("(define (f) (+ (f) 1))")
+    expr = "(f)"
+    for wrap in ("(car %s)", "(and %s nil)", "(let ((a %s)) a)", "(+ 1 2 %s)") * 2:
+        expr = wrap % expr
+        assert vm.ev(f"(progn (room) {expr})") == "? stack overflow"
+        check_heap(vm)
+
+
+def test_stack_overflow_inside_gc():
+    vm = start()
+    churn = "(while (< i %d) (list 1 2 3 4 5 6 7 8) (setq i (+ i 1)))"
+    vm.ev("(define (f n) (if (= n 0) (room) (+ 1 (f (- n 1)))))")
+    vm.ev("(define i 0)")
+    vm.ev(churn % 170)
+    vm.ev("(define l (range 1 20))")  # far into the heap
+    vm.ev("(define nest nil)")  # it needs a lot of stack to be marked
+    vm.ev("(while (< i 230) (setq nest (cons nest nil)) (setq i (+ i 1)))")
+    vm.ev("(room)")
+    assert vm.ev("(f 182)") == "? stack overflow"
+    vm.ev("(setq i 0)")
+    vm.ev(churn % 180)
+    check_heap(vm)
 
 
 def test_bye():
