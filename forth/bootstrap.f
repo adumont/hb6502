@@ -232,6 +232,10 @@ _BP BP !
 
 : .S DEPTH DUP IF 1+ DUP 1 DO DUP I - PICK . LOOP CR THEN DROP ;
 
+#ifdef BOOTSTRAP_LISP
+#include "lisp.f"
+#endif
+
 #ifdef BOOTSTRAP_SKI
 #include "ski.f"
 #endif

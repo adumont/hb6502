@@ -38,6 +38,9 @@ FPPFLAGS ?=
 %.f.p: %.f .f.ppflags
 	cpp -P -traditional-cpp $(FPPFLAGS) $< > $@
 
+# Files included by bootstrap.f
+bootstrap.f.p: lisp.f ski.f
+
 # Minify the bootstrap code (remove \ comments and empty lines)
 %.f.min: %.f.p
 	sed -e 's/ \\ .*//; s/^\\ .*//; s/^\s*//' $< | grep -v '^\s*$$' > $@
@@ -67,7 +70,10 @@ run: forth-emu.bin
 debug: forth-emu.bin
 	uv run debugger.py -r $<
 
-test: FPPFLAGS = -DBOOTSTRAP_SKI -DBOOTSTRAP_TEST_SKI
+lisp: FPPFLAGS = -DBOOTSTRAP_LISP
+lisp: run
+
+test: FPPFLAGS = -DBOOTSTRAP_LISP -DBOOTSTRAP_SKI -DBOOTSTRAP_TEST_SKI
 test: forth-emu.bin
 	uv run python -m pytest
 
@@ -85,9 +91,10 @@ flash: forth-hw.bin
 ## HELP
 
 help:
-	@echo "usage: make [run | debug | test | flash]"
+	@echo "usage: make [run | lisp | debug | test | flash]"
 	@echo ""
 	@echo "  run:    build and execute the rom in 6502 emulator"
+	@echo "  lisp:   same as run, with the LISP included in the rom"
 	@echo "  debug:  build and debug the rom in 6502 debugger"
 	@echo "  test:   build and run pytest test suite"
 	@echo "  flash:  build and flash the rom for 6502 hw computer"
@@ -95,4 +102,4 @@ help:
 clean:
 	-rm -f lib/*.o *.o *.hex *.map *.bin *.h *.lbl *.dat *.f.p *.f.min *.lst .f.ppflags
 
-.PHONY: .force test
+.PHONY: .force test lisp
