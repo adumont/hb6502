@@ -1,0 +1,220 @@
+// The page: terminal, examples and the view of the machine
+//
+// SPDX-License-Identifier: GPL-3.0-only
+
+import { CLOCK, Machine } from "./machine.js";
+import { EXAMPLES } from "./examples.js";
+import { ROM } from "./rom.js";
+
+const $ = (id) => document.getElementById(id);
+const hex = (v, digits) => v.toString(16).toUpperCase().padStart(digits, "0");
+
+const MAX_LINES = 1000;
+const DTOP = 0xf4; // The data stack grows down from here, X points to the next free cell
+const RAM_SIZE = 0x4000;
+
+let machine;
+
+// ---------------------------------------------------------------- Screen
+
+const terminal = $("terminal");
+let line = ""; // the line where the cursor is
+let column = 0;
+let finished = []; // lines not yet on the page
+let dirty = true;
+
+function output(code) {
+  dirty = true;
+  if (code === 0x0a) {
+    finished.push(line);
+    line = "";
+    column = 0;
+  } else if (code === 0x0d) {
+    column = 0;
+  } else if (code === 0x08) {
+    if (column) column--;
+    line = line.slice(0, column) + line.slice(column + 1);
+  } else if (code >= 0x20 && code < 0x7f) {
+    line = line.slice(0, column) + String.fromCharCode(code) + line.slice(column + 1);
+    column++;
+  }
+}
+
+function clearScreen() {
+  $("lines").replaceChildren();
+  finished = [];
+  line = "";
+  column = 0;
+  dirty = true;
+}
+
+function drawScreen() {
+  if (!dirty) return;
+  dirty = false;
+  const follow = terminal.scrollHeight - terminal.scrollTop - terminal.clientHeight < 40;
+  const lines = $("lines");
+  lines.append(...finished.slice(-MAX_LINES).map((text) => {
+    const div = document.createElement("div");
+    div.textContent = text || "\n";
+    return div;
+  }));
+  finished = [];
+  while (lines.childElementCount > MAX_LINES) lines.firstChild.remove();
+  $("before").textContent = line.slice(0, column);
+  if (follow) terminal.scrollTop = terminal.scrollHeight;
+}
+
+// -------------------------------------------------------------- Keyboard
+
+// The textarea always has the line being typed. After each change we send what's
+// needed to turn the old line into the new one. That's the only way that works with
+// the keyboards of the phones, that may replace whole words.
+
+const keyboard = $("keyboard");
+let typed = "";
+const history = [];
+let recalled = 0;
+
+const plain = (text) =>
+  text.replace(/\r\n?/g, "\n").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/—/g, "--");
+
+function type(text) {
+  let same = 0;
+  while (same < typed.length && typed[same] === text[same]) same++;
+  machine.send("\b".repeat(typed.length - same) + text.slice(same));
+  const lines = text.split("\n");
+  typed = lines.pop();
+  for (const entry of lines) if (entry.trim() && entry !== history.at(-1)) history.push(entry);
+  if (lines.length) recalled = history.length;
+  if (keyboard.value !== typed) keyboard.value = typed;
+  terminal.scrollTop = terminal.scrollHeight;
+}
+
+/** Types some code, in place of what's in the current line */
+function run(code) {
+  type("");
+  machine.send(code.endsWith("\n") ? code : code + "\n");
+  terminal.scrollTop = terminal.scrollHeight;
+  terminal.scrollIntoView({ block: "nearest" });
+  if (matchMedia("(hover: hover)").matches) keyboard.focus({ preventScroll: true });
+}
+
+keyboard.addEventListener("input", () => type(plain(keyboard.value)));
+
+keyboard.addEventListener("keydown", (event) => {
+  if (event.isComposing) return;
+  if (event.key === "Escape") {
+    interrupt();
+  } else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+    recalled += event.key === "ArrowUp" ? -1 : 1;
+    recalled = Math.max(0, Math.min(history.length, recalled));
+    type(history[recalled] ?? "");
+  } else if (!["ArrowLeft", "ArrowRight", "Home"].includes(event.key)) {
+    return;
+  }
+  event.preventDefault();
+});
+
+terminal.addEventListener("click", () => {
+  if (!getSelection().isCollapsed) return; // selecting text to copy it
+  keyboard.focus({ preventScroll: true });
+});
+
+// --------------------------------------------------------------- Machine
+
+function boot() {
+  clearScreen();
+  typed = keyboard.value = "";
+  const rom = Uint8Array.from(atob(ROM), (char) => char.charCodeAt(0));
+  machine = new Machine(rom, output);
+}
+
+function interrupt() {
+  typed = keyboard.value = "";
+  machine.nmi();
+}
+
+const ram = $("ram").getContext("2d");
+const image = ram.createImageData(128, 128);
+const before = new Uint8Array(RAM_SIZE);
+const heat = new Uint8Array(RAM_SIZE);
+
+function drawMachine() {
+  const { mem, cpu } = machine;
+  for (let i = 0, p = 0; i < RAM_SIZE; i++, p += 4) {
+    const value = mem[i];
+    if (value !== before[i]) {
+      before[i] = value;
+      heat[i] = 255;
+    } else if (heat[i]) {
+      heat[i] = Math.max(0, heat[i] - 6);
+    }
+    const hot = heat[i] / 255;
+    const light = value ? 70 + value / 2 : 0;
+    image.data[p] = (22 + light) * (1 - hot) + 255 * hot;
+    image.data[p + 1] = (26 + light) * (1 - hot) + 70 * hot;
+    image.data[p + 2] = Math.min(255, 120 + light) * (1 - hot) + 70 * hot;
+    image.data[p + 3] = 255;
+  }
+  ram.putImageData(image, 0, 0);
+
+  const stack = [];
+  for (let at = DTOP; at > cpu.x; at -= 2) {
+    stack.push(hex(mem[at] | (mem[at + 1] << 8), 4));
+  }
+  const flags = [..."NV-BDIZC"].map((name, i) => ((cpu.p << i) & 0x80 && name !== "-" ? name : "·"));
+  const values = {
+    PC: hex(cpu.pc, 4),
+    "A X Y": `${hex(cpu.a, 2)} ${hex(cpu.x, 2)} ${hex(cpu.y, 2)}`,
+    SP: hex(cpu.sp, 2),
+    Flags: flags.join(""),
+    Cycles: cpu.cycles.toLocaleString("en"),
+    "Data stack": (stack.length > 6 ? "… " : "") + stack.slice(-6).join(" ") || "empty",
+  };
+  for (const [name, value] of Object.entries(values)) registers[name].textContent = value;
+}
+
+const registers = {};
+for (const name of ["PC", "A X Y", "SP", "Flags", "Cycles", "Data stack"]) {
+  const dt = document.createElement("dt");
+  dt.textContent = name;
+  registers[name] = document.createElement("dd");
+  $("registers").append(dt, registers[name]);
+}
+
+let last = performance.now();
+function frame(now) {
+  if ($("speed").value === "1") {
+    machine.run((CLOCK * Math.max(0, Math.min(now - last, 100))) / 1000);
+  } else {
+    const end = performance.now() + 10;
+    while (!machine.idle && performance.now() < end) machine.run(20000);
+  }
+  last = now;
+  drawScreen();
+  drawMachine();
+  requestAnimationFrame(frame);
+}
+
+// -------------------------------------------------------------- Controls
+
+$("examples").append(...EXAMPLES.map(({ name, code }) => {
+  const button = document.createElement("button");
+  button.textContent = name;
+  button.title = code;
+  button.onclick = () => run(code);
+  return button;
+}));
+
+$("break").onclick = interrupt;
+$("reset").onclick = boot;
+$("load").onclick = () => $("file").click();
+$("file").onchange = async (event) => {
+  const [file] = event.target.files;
+  if (file) run(plain(await file.text()));
+  event.target.value = "";
+};
+
+boot();
+requestAnimationFrame(frame);
+if (matchMedia("(hover: hover)").matches) keyboard.focus({ preventScroll: true });

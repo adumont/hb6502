@@ -351,6 +351,8 @@ The cost of the two stages compilation is a slower compilation time, as it needs
 
 You can use my Forth here [AlexForth in Replit](https://replit.com/@AlexandreDumon1/Alex-Forth) (it might not be the latest version).
 
+There is also a web page with a 65C02 emulator in JavaScript, in the [web](web) folder. It runs the same ROM as `make run`, with no server side. To try it, run `make serve` and open http://localhost:8000. `make test-web` tests the emulator and the examples of the page (it needs node).
+
 Notice:
 - It's not ANS Forth, but my own incomplete and free implementation
 - At this moment, it only supports integers Math
