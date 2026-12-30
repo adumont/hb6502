@@ -5,3 +5,4 @@
 *.lst
 *.f.p
 .f.ppflags
+web/roms.js

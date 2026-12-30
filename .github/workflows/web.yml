@@ -1,0 +1,41 @@
+# Builds the ROMs, tests them in the web emulator, and publishes forth/web in GitHub Pages
+name: Web site
+
+on:
+  push:
+    branches: [main]
+    paths: ["forth/**", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["forth/**", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y cc65
+      - run: pipx install uv
+      - run: make test-web
+        working-directory: forth
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: forth/web
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AlexForth 6502</title>
+<meta name="description" content="AlexForth, SKI combinators and a Lisp, running on an emulated 65C02 in your browser.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>AlexForth 6502</h1>
+    <p>The ROM of a homebrew 65C02 computer, running in your browser.</p>
+  </div>
+  <nav id="flavours" aria-label="Language"></nav>
+</header>
+<main>
+  <section id="computer" aria-label="Computer">
+    <div id="terminal">
+      <div id="lines"></div><div id="current"><span id="before"></span><span id="cursor"> </span></div>
+      <textarea id="keyboard" aria-label="Terminal input" rows="1" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+    </div>
+    <div id="controls">
+      <label for="speed">Clock</label>
+      <select id="speed">
+        <option value="1">1.8432 MHz, like the board</option>
+        <option value="0">As fast as possible</option>
+      </select>
+      <button id="break" title="Stops the program and keeps the memory">Break (Esc)</button>
+      <button id="reset" title="Starts again from scratch">Reset</button>
+      <button id="load">Load a file</button>
+      <input id="file" type="file" accept=".f,.fs,.fth,.lisp,.lsp,.txt" hidden>
+    </div>
+  </section>
+  <aside>
+    <section>
+      <h2>Try it</h2>
+      <p id="about"></p>
+      <div id="examples"></div>
+      <p><a id="doc"></a></p>
+    </section>
+    <section>
+      <h2>Inside the machine</h2>
+      <dl id="registers"></dl>
+      <canvas id="ram" width="128" height="128" role="img" aria-label="Map of the 16 KB of RAM"></canvas>
+      <p>The 16 KB of RAM, one dot per byte, from $0000 to $3FFF. They turn red when they change.</p>
+    </section>
+  </aside>
+</main>
+<footer>
+  <p>AlexForth is free software by Alexandre Dumont (GPL-3.0). <a href="https://github.com/adumont/hb6502">Source code and schematics</a></p>
+</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

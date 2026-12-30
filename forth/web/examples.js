@@ -1,0 +1,126 @@
+// The three ROMs of the site, and the examples for each one
+//
+// `start` is typed when the computer boots, and after a break.
+
+export const REPO = "https://github.com/adumont/hb6502/blob/main/forth/";
+
+export const FLAVOURS = {
+  forth: {
+    name: "Forth",
+    about: "Numbers are hexadecimal until you type DEC, and words are case sensitive. WORDS lists them all.",
+    doc: ["Forth reference", "README.md#alexforth-language-reference"],
+    start: "",
+    examples: [
+      {
+        name: "Hello world",
+        code: `.( Hello World!) CR`,
+      },
+      {
+        name: "Sierpinski triangle",
+        code: `: ROW 20 0 DO DUP I AND IF SPACE ELSE 2A EMIT THEN LOOP DROP CR ;
+: TRIANGLE CR 20 0 DO I ROW LOOP ;
+TRIANGLE`,
+      },
+      {
+        name: "Fibonacci",
+        code: `: next-fib DUP ROT + ;
+: fib DUP IF 0 1 ROT 1 DO next-fib LOOP SWAP ELSE 0 THEN DROP ;
+DEC 24 fib . HEX`,
+      },
+      {
+        name: "Factors of a number",
+        code: `: FACTORS DUP 1+ 1 DO DUP I MOD 0= IF I . THEN LOOP DROP ;
+DEC 360 FACTORS HEX`,
+      },
+      {
+        name: "Decompile a word",
+        code: `: SQUARE DUP * ;
+SEE SQUARE`,
+      },
+    ],
+  },
+  ski: {
+    name: "SKI",
+    about: "The argument goes first: x f ) applies f to x. Numbers are Church numerals, and SHOW prints them.",
+    doc: ["SKI source code", "ski.f"],
+    start: "",
+    examples: [
+      {
+        name: "Identity from S and K",
+        code: `K K S )) CONSTANT SKK
+.F .T T SKK ) )))`,
+      },
+      {
+        name: "Boolean logic",
+        code: `.F .T T NOT ) )))
+.F .T T F AND )) )))
+.F .T T F OR )) )))`,
+      },
+      {
+        name: "Two plus three",
+        code: `: SHOW >R CN R> )) . ;
+TWO THREE ADD )) SHOW`,
+      },
+      {
+        name: "Three times four",
+        code: `: SHOW >R CN R> )) . ;
+DEC THREE FOUR MUL )) SHOW HEX`,
+      },
+      {
+        name: "Is it zero?",
+        code: `.F .T ZERO IS0 ) )))
+.F .T ONE IS0 ) )))`,
+      },
+    ],
+  },
+  lisp: {
+    name: "Lisp",
+    about: "Closures, macros and a garbage collector, all written in Forth. Leave with (bye), and come back with LISP.",
+    doc: ["Lisp guide", "doc/lisp.md"],
+    start: "LISP\n",
+    examples: [
+      {
+        name: "Factorial",
+        code: `(define (fact n)
+  (if (< n 2) 1 (* n (fact (- n 1)))))
+(fact 7)`,
+      },
+      {
+        name: "A counter closure",
+        code: `(define next
+  (let ((n 0)) (lambda () (setq n (+ n 1)))))
+(list (next) (next) (next))`,
+      },
+      {
+        name: "Prime numbers",
+        code: `(defun range (a b)
+  (if (> a b) nil (cons a (range (+ a 1) b))))
+(defun filter (f l)
+  (cond ((null l) nil)
+        ((f (car l)) (cons (car l) (filter f (cdr l))))
+        (t (filter f (cdr l)))))
+(defun sieve (l)
+  (if (null l) nil
+    (let ((p (car l)))
+      (cons p (sieve (filter (lambda (n) (> (mod n p) 0)) (cdr l)))))))
+(sieve (range 2 50))`,
+      },
+      {
+        name: "Towers of Hanoi",
+        code: `(defun hanoi (n a b c)
+  (if (= n 0) nil
+    (hanoi (- n 1) a c b)
+    (print (list a '-> b))
+    (hanoi (- n 1) c b a)))
+(hanoi 3 'left 'right 'middle)`,
+      },
+      {
+        name: "SKI, now in Lisp",
+        code: `(define K (lambda (x) (lambda (y) x)))
+(define S (lambda (x) (lambda (y) (lambda (z) ((x z) (y z))))))
+(define I ((S K) K))
+(I 'hello)`,
+      },
+    ],
+  },
+};

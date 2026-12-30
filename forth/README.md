@@ -286,6 +286,7 @@ Full word-by-word documentation of AlexForth. Each section links to a detailed f
 - **[doc/number.md](doc/number.md)** — Number parsing and base: BASE, DEC, HEX, OCT, BIN, NUMBER, mulG2xBASE
 - **[doc/system.md](doc/system.md)** — System words: ABORT, CLS, BREAK, STATE (?EXEC), MODE, NMI, RESET, system vectors
 - **[doc/bootstrap.md](doc/bootstrap.md)** — High-level words defined in `bootstrap.f`
+- **[doc/lisp.md](doc/lisp.md)** — A Lisp written in AlexForth (`lisp.f`, optional)
 - **[doc/disambiguation.md](doc/disambiguation.md)** — Disambiguation of confusing word pairs (`COMPILE,` vs `POSTPONE`, `LITERAL` vs `LIT`, `;` vs `EXIT`, and more)
 
 Each word is documented with its stack effect, description, and implementation notes (assembly or threaded code).
@@ -349,6 +350,8 @@ The cost of the two stages compilation is a slower compilation time, as it needs
 # Try it live!
 
 You can use my Forth here [AlexForth in Replit](https://replit.com/@AlexandreDumon1/Alex-Forth) (it might not be the latest version).
+
+There is also a web page with a 65C02 emulator in JavaScript: https://adumont.github.io/hb6502/. It's in the [web](web) folder, and it's published from `main` by a GitHub workflow. It runs the same ROM as `make run`, and two more with SKI and the [LISP](doc/lisp.md) included. There's no server side. To try it, run `make serve` and open http://localhost:8000. `make test-web` tests the emulator and the examples of the page (it needs node).
 
 Notice:
 - It's not ANS Forth, but my own incomplete and free implementation

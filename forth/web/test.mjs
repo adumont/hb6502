@@ -1,0 +1,99 @@
+// Tests of the emulator, and of all the examples of the site. Run them with: make test-web
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import { CPU65C02 } from "./cpu65c02.js";
+import { FLAVOURS } from "./examples.js";
+import { Machine } from "./machine.js";
+import { ROMS } from "./roms.js";
+
+const ORG = 0x1000;
+
+function exec(code, state = {}, memory = {}) {
+  const mem = new Uint8Array(0x10000);
+  mem.set(code, ORG);
+  for (const [addr, value] of Object.entries(memory)) mem[addr] = value;
+  const cpu = new CPU65C02({ read: (a) => mem[a], write: (a, v) => { mem[a] = v; } });
+  Object.assign(cpu, { pc: ORG }, state);
+  cpu.step();
+  return Object.assign(cpu, { mem });
+}
+
+test("decimal mode", () => {
+  const bcd = (n) => Math.floor(n / 10) * 16 + (n % 10);
+  for (let a = 0; a < 100; a++) {
+    for (let b = 0; b < 100; b++) {
+      for (let c = 0; c < 2; c++) {
+        const sum = exec([0x69, bcd(b)], { a: bcd(a), p: 8 | c });
+        assert.deepEqual([sum.a, sum.p & 1], [bcd((a + b + c) % 100), +(a + b + c > 99)]);
+        const diff = a - b - 1 + c;
+        const sub = exec([0xe9, bcd(b)], { a: bcd(a), p: 8 | c });
+        assert.deepEqual([sub.a, sub.p & 1], [bcd((diff + 100) % 100), +(diff >= 0)]);
+      }
+    }
+  }
+});
+
+test("65C02 only opcodes", () => {
+  assert.equal(exec([0x92, 0x10], { a: 7 }, { 0x10: 0x34, 0x11: 0x12 }).mem[0x1234], 7); // STA (zp)
+  assert.equal(exec([0xb2, 0xff], {}, { 0xff: 0x34, 0x00: 0x12, 0x1234: 9 }).a, 9); // zero page wraps
+  assert.equal(exec([0x80, 0xfe]).pc, ORG); // BRA
+  assert.equal(exec([0x1a], { a: 0xff }).a, 0); // INC A
+  assert.equal(exec([0x7c, 0x00, 0x20], { x: 2 }, { 0x2002: 0x78, 0x2003: 0x56 }).pc, 0x5678); // JMP (abs,X)
+  assert.equal(exec([0x04, 0x10], { a: 0x0f }, { 0x10: 0xf0 }).mem[0x10], 0xff); // TSB
+  assert.equal(exec([0x17, 0x10], {}, { 0x10: 0xff }).mem[0x10], 0xfd); // RMB1
+  assert.equal(exec([0x8f, 0x10, 0x04], {}, { 0x10: 1 }).pc, ORG + 7); // BBS0
+});
+
+test("cycles", () => {
+  assert.equal(exec([0x80, 0x02]).cycles, 3);
+  assert.equal(exec([0x80, 0x80]).cycles, 4); // to another page
+  assert.equal(exec([0xd0, 0x02], { p: 2 }).cycles, 2);
+  assert.equal(exec([0xbd, 0xff, 0x20], { x: 1 }).cycles, 5);
+  assert.equal(exec([0x9d, 0xff, 0x20], { x: 1 }).cycles, 5);
+});
+
+// What each example has to print at the end
+const EXPECTED = {
+  "Hello world": /\nHello World!\nok $/,
+  "Sierpinski triangle": /\n\*{32}\n(\* ){16}\n[^]*\n\* {31}\nok $/,
+  Fibonacci: /\n46368 ok $/,
+  "Factors of a number": /\n1 2 3 4 5 6 8 9 10 12 15 18 20 24 30 36 40 45 60 72 90 120 180 360 ok $/,
+  "Decompile a word": /COLON\n.* DUP\n.* \*\n.* EXIT\nok $/,
+  "Identity from S and K": /\nTRUE ok $/,
+  "Boolean logic": /\nFALSE ok .*\nFALSE ok .*\nTRUE ok $/,
+  "Two plus three": /\n0005 ok $/,
+  "Three times four": /\n12 ok $/,
+  "Is it zero?": /\nTRUE ok .*\nFALSE ok $/,
+  Factorial: /\n5040\n> $/,
+  "A counter closure": /\n\(1 2 3\)\n> $/,
+  "Prime numbers": /\n\(2 3 5 7 11 13 17 19 23 29 31 37 41 43 47\)\n> $/,
+  "Towers of Hanoi": /\n(\(\w+ -> \w+\)\n){7}nil\n> $/,
+  "SKI, now in Lisp": /\nhello\n> $/,
+};
+
+for (const [name, { start, examples }] of Object.entries(FLAVOURS)) {
+  test(`${name} ROM`, async (t) => {
+    let out = "";
+    const machine = new Machine(Buffer.from(ROMS[name], "base64"), (c) => { out += String.fromCharCode(c); });
+    const send = (text) => {
+      out = "";
+      machine.send(text);
+      machine.run(200e6);
+      assert.ok(machine.idle, `No answer to ${text}. Output: ${out}`);
+      return out.replaceAll("\r", "");
+    };
+    assert.match(send(start), /ALEXFORTH/);
+    // All in the same machine, twice, as somebody may click on them in any order
+    for (const { name: title, code } of [...examples, ...examples]) {
+      await t.test(title, () => assert.match(send(code + "\n"), EXPECTED[title]));
+    }
+    await t.test("break stops a program", () => {
+      machine.send(name === "lisp" ? "(while t)\n" : ": FOREVER BEGIN AGAIN ; FOREVER\n");
+      machine.run(5e6);
+      assert.ok(!machine.idle);
+      machine.nmi();
+      assert.match(send(start), start ? /> $/ : /ok $/);
+    });
+  });
+}
