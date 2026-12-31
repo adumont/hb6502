@@ -15,6 +15,7 @@ const RAM_SIZE = 0x4000;
 
 let flavour;
 let machine;
+let booted = false; // it has got to the prompt
 
 // ---------------------------------------------------------------- Screen
 
@@ -91,8 +92,10 @@ function type(text) {
   terminal.scrollTop = terminal.scrollHeight;
 }
 
-/** Types some code, in place of what's in the current line */
+/** Types some code, in place of what's in the current line. It stops the program that's
+    running, if any, as otherwise nobody would read the code */
 function run(code) {
+  if (booted && !machine.idle && !machine.input.length) interrupt();
   type("");
   machine.send(code.endsWith("\n") ? code : code + "\n");
   terminal.scrollTop = terminal.scrollHeight;
@@ -129,6 +132,7 @@ function boot() {
   const rom = Uint8Array.from(atob(ROMS[flavour]), (char) => char.charCodeAt(0));
   machine = new Machine(rom, output);
   machine.via.setInputs(inputs);
+  booted = false;
   machine.send(FLAVOURS[flavour].start);
 }
 
@@ -268,6 +272,7 @@ function frame(now) {
     machine.rest(cycles);
   }
   last = now;
+  booted ||= machine.idle;
   drawScreen();
   drawLeds();
   drawMachine();

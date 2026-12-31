@@ -168,7 +168,6 @@ const EXPECTED = {
   "Factors of a number": /\n1 2 3 4 5 6 8 9 10 12 15 18 20 24 30 36 40 45 60 72 90 120 180 360 ok $/,
   "Decompile a word": /COLON\n.* DUP\n.* \*\n.* EXIT\nok $/,
   "Running light": /\nok $/,
-  "Reaction game": /^(\d+) ms\nok $/,
   "Identity from S and K": /\nTRUE ok $/,
   "Boolean logic": /\nFALSE ok .*\nFALSE ok .*\nTRUE ok $/,
   "Two plus three": /\n0005 ok $/,
@@ -200,33 +199,11 @@ for (const [name, { start, examples }] of Object.entries(FLAVOURS)) {
     // All in the same machine, twice, as somebody may click on them in any order
     for (const { name: title, code, endless } of [...examples, ...examples]) {
       if (endless) continue; // tested below
-      if (title === "Reaction game") {
-        await t.test(title, () => {
-          const { via } = machine;
-          machine.send(code + "\n");
-          const waitFor = (leds) => {
-            for (let i = 0; via.portA !== leds; i++) {
-              assert.ok(i < 10000, `The LEDs are ${via.portA}`);
-              machine.run(1000);
-            }
-          };
-          waitFor(0); // the previous example leaves one on
-          waitFor(0xff);
-          machine.run(0.25 * CLOCK);
-          via.setInputs(0x02);
-          const result = send("");
-          via.setInputs(0);
-          assert.match(result, EXPECTED[title]);
-          const [, ms] = EXPECTED[title].exec(result);
-          assert.ok(Math.abs(ms - 250) < 4, ms);
-        });
-        continue;
-      }
       await t.test(title, () => assert.match(send(code + "\n"), EXPECTED[title]));
     }
     if (name === "forth") {
       await t.test("Switches and buttons to LEDs", () => {
-        const { code } = examples.find(({ endless }) => endless);
+        const { code } = examples.find(({ name }) => name === "Switches and buttons to LEDs");
         machine.send(code + "\n");
         for (const value of [0x91, 0x0f, 0x00]) {
           machine.via.setInputs(value);
@@ -235,6 +212,62 @@ for (const [name, { start, examples }] of Object.entries(FLAVOURS)) {
         }
         machine.nmi();
         send("");
+      });
+      await t.test("Reaction game", () => {
+        const { via } = machine;
+        const { code } = examples.find(({ name }) => name === "Reaction game");
+        const waitFor = (what, check) => {
+          for (let i = 0; !check(); i++) {
+            assert.ok(i < 5000, `No ${what}. The LEDs are ${via.portA}`);
+            machine.run(1000);
+          }
+        };
+        const score = () => via.portA >> 4;
+        const seen = new Set();
+        // Presses the button under the light, or the next one to fail
+        const press = (miss = false) => {
+          waitFor("light", () => via.portA & 15);
+          const light = via.portA & 15;
+          seen.add(light);
+          machine.run(0.1 * CLOCK);
+          via.setInputs((via.inputs & 0xf0) | (miss ? (light === 8 ? 1 : light << 1) : light));
+          waitFor("dark", () => !(via.portA & 15));
+          machine.run(0.5 * CLOCK); // it waits until the button is released
+          assert.equal(via.portA & 15, 0);
+          via.setInputs(via.inputs & 0xf0);
+        };
+        const play = (switches) => {
+          via.setInputs(switches);
+          out = "";
+          machine.send(code + "\n");
+          waitFor("start", () => out.includes("end the game") && !(via.portA & 15));
+        };
+
+        play(0xa0); // whatever the switches are at the start
+        for (const expected of [1, 2, 3]) {
+          press();
+          assert.equal(score(), expected);
+        }
+        press(true);
+        assert.equal(score(), 3);
+        waitFor("light", () => via.portA & 15);
+        waitFor("timeout", () => !(via.portA & 15));
+        assert.equal(score(), 3);
+        via.setInputs(0x20); // the first switch, off
+        waitFor("restart", () => score() === 0);
+        press();
+        assert.equal(score(), 1);
+        via.setInputs(0x30);
+        assert.match(send(""), /Score: 1 \nok $/);
+        assert.equal(via.portA, 0x10);
+
+        play(0);
+        for (let i = 0; i < 14; i++) press();
+        waitFor("light", () => via.portA & 15);
+        via.setInputs(via.portA & 15);
+        assert.match(send(""), /You win! Score: 15 \nok $/);
+        via.setInputs(0);
+        assert.equal(seen.size, 4);
       });
     }
     await t.test("break stops a program", () => {
