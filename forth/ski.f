@@ -149,3 +149,80 @@ I K ) K S K ) S )) K K ) S )) S K ) S )) S ))
 CONSTANT MUL
 
 #endif
+
+\ --- Y combinator (applicative-order fixed-point) ---
+\ Y f = g where g(arg) = f(g)(arg)
+\ g-body: docol: LIT <g> LIT <f> EXEC EXEC EXIT
+:NONAME ( f -- g_xt )
+  HERE DUP ENTER,
+  COMPILE LIT SWAP ,   \ compile self xt as literal
+  COMPILE LIT SWAP ,   \ compile f as literal
+  COMPILE EXEC         \ f(g)
+  COMPILE EXEC         \ f(g)(arg)
+  COMPILE EXIT
+; CONSTANT Y
+
+#ifdef BOOTSTRAP_TEST_SKI
+\ Y test words here, we could make some Fibonacci?
+
+K K ) K I S ) K ) S )) S K ) S )) K K ) S )) S K ) S )) S ))
+CONSTANT PAIR
+
+\ This time we create the pairs (ZERO,ZERO) and (ONE,TWO)
+\ of Church numeral combinators:
+ZERO ZERO PAIR  ))  CONSTANT (0,0)
+TWO  ONE  PAIR  ))  CONSTANT (1,2)
+
+K K )   CONSTANT  KK
+
+\ First : λp.pK     := SI(KK)	aka CAR
+K K ) I S ))  CONSTANT 1ST
+
+\ 2nd : λp.p(KI)  := SI(K(KI))	aka CDR
+I K ) K ) I S ))  CONSTANT 2ND
+
+\ (1,2)  1ST ) → ONE
+
+2ND SUCC K ) S )) 2ND PAIR K ) S )) S ))  CONSTANT ALPHA
+
+KK (0,0) K ) ALPHA K ) I S )) S )) S ))  CONSTANT PRED
+
+\ NOTE: keep source lines under 128 chars (input buffer size, MAX_LEN)
+
+\ )  is eager: both branches of IS0 would be computed before choosing one,
+\ so a plain  IS0 n ONE (MUL n (f (PRED n)))  recurses forever.
+\ Instead we choose between two functions, and then apply the chosen one to n:
+\ the recursive calls only happen inside the second one, when n is not ZERO.
+
+\ Factorial functional
+\ λf.λn. IS0 n (K ONE) (λz. MUL z (f (PRED z))) n
+I K ) PRED K ) K S K ) S )) S )) MUL S ) K ) S )) K K ) S )) ONE K ) K )
+IS0 S )) S ) K ) S )) S K ) S )) S ))
+CONSTANT FACT_FN
+
+\ CN THREE FACTORIAL ))) . --> 6
+FACT_FN Y ) CONSTANT FACTORIAL
+
+\ Fibonacci functional (F0 = F1 = 1). PRED ZERO = ZERO, so testing m = PRED n
+\ covers both base cases:
+\ λf.λn. (λm. IS0 m (K ONE) (λz. ADD (f z) (f (PRED z))) m) (PRED n)
+PRED K ) I K ) PRED K ) K S K ) S )) S )) ADD K ) S ) S K ) S )) S )) K
+K ) S )) ONE K ) K ) IS0 S )) S ) K ) S )) S K ) S )) S )) MUL K ) S ))
+S ))
+CONSTANT FIB_FN
+
+FIB_FN Y ) CONSTANT FIBONACCI
+
+\ Z: the Y combinator in pure S, K, I. The textbook Y loops forever when
+\ evaluated eagerly; Z delays the self application until it gets an argument.
+
+\ DELAY = λf.λm.λx. f m x   (f m is not computed until x is given)
+I K ) K ) K K ) K S K ) S )) K K ) S )) S K ) S )) S )) S K ) S ) K ) S
+)) S K ) S )) S ))
+CONSTANT DELAY
+
+\ Z = λf. (λx. f (DELAY x x)) (λx. f (DELAY x x))
+I DELAY S )) K ) K S K ) S )) S )) I I S )) K ) S ))
+CONSTANT Z
+
+#endif

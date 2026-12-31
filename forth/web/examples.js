@@ -41,8 +41,8 @@ SEE SQUARE`,
   },
   ski: {
     name: "SKI",
-    about: "The argument goes first: x f ) applies f to x. Numbers are Church numerals, and SHOW prints them.",
-    doc: ["SKI source code", "ski.f"],
+    about: "The argument goes first: x f ) applies f to x. Each calculation fills some RAM with new words, and GC frees it.",
+    doc: ["SKI and Y combinator guide", "doc/Y-combinator-guide.md"],
     start: "",
     examples: [
       {
@@ -70,6 +70,29 @@ DEC THREE FOUR MUL )) SHOW HEX`,
         name: "Is it zero?",
         code: `.F .T ZERO IS0 ) )))
 .F .T ONE IS0 ) )))`,
+      },
+      {
+        name: "Factorial with Y",
+        code: `GC \\ frees the RAM used before
+FACT_FN Y ) CONSTANT FACT
+DEC
+CN THREE FACT ))) .
+CN FOUR FACT ))) .
+HEX`,
+      },
+      {
+        name: "Fibonacci with Y",
+        code: `GC \\ frees the RAM used before
+FIB_FN Y ) CONSTANT FIB
+CN TWO FIB ))) .
+CN THREE FIB ))) .
+GC \\ it forgets FIB too
+CN FOUR FIB_FN Y ) ))) .`,
+      },
+      {
+        name: "Factorial, only with S, K and I",
+        code: `GC \\ Z is Y made of S, K and I
+DEC CN FOUR FACT_FN Z ) ))) . HEX`,
       },
     ],
   },

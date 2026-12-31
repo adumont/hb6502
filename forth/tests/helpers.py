@@ -132,7 +132,7 @@ class ForthTestVM:
 
         self._run_until_trap()
 
-    def execute_thread(self, cells):
+    def execute_thread(self, cells, timeout=100000):
         cells = list(cells) + [TRAP_ADDR]
         self._setup_trap()
         for i, w in enumerate(cells):
@@ -140,7 +140,7 @@ class ForthTestVM:
         self._set_word(IP_ADDR, self.thread_addr)
         self.mpu.pc = self.symbols["NEXT"]
 
-        self._run_until_trap()
+        self._run_until_trap(timeout)
 
     def set_return_stack(self, *values):
         sp = self.mpu.sp
