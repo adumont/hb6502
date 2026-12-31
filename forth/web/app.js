@@ -128,6 +128,7 @@ function boot() {
   typed = keyboard.value = "";
   const rom = Uint8Array.from(atob(ROMS[flavour]), (char) => char.charCodeAt(0));
   machine = new Machine(rom, output);
+  machine.via.setInputs(inputs);
   machine.send(FLAVOURS[flavour].start);
 }
 
@@ -137,13 +138,82 @@ function interrupt() {
   machine.send(FLAVOURS[flavour].start);
 }
 
+// The LEDs are in port A. In port B, the switches are PB7-PB4 and the buttons PB3-PB0.
+// The switches stay as they are after a reset, like real ones
+
+let inputs = 0;
+const leds = [];
+
+function setInput(bit, on) {
+  inputs = on ? inputs | (1 << bit) : inputs & ~(1 << bit);
+  machine.via.setInputs(inputs);
+}
+
+function pin(name, element, className) {
+  const label = document.createElement("span");
+  label.textContent = name;
+  element.className = className;
+  element.append(document.createElement("i"), label);
+  $("pins").append(element);
+  return element;
+}
+
+for (let bit = 7; bit >= 0; bit--) {
+  leds[bit] = pin(`PA${bit}`, document.createElement("div"), "led");
+}
+
+for (let bit = 7; bit >= 0; bit--) {
+  const isSwitch = bit >= 4;
+  const button = pin(`PB${bit}`, document.createElement("button"), isSwitch ? "switch" : "push");
+  button.setAttribute("aria-label", `${isSwitch ? "Switch" : "Button"} PB${bit}`);
+  // So the terminal keeps the focus, and the keyboard of the phone doesn't come and go
+  button.addEventListener("mousedown", (event) => event.preventDefault());
+  if (isSwitch) {
+    button.setAttribute("role", "switch");
+    button.setAttribute("aria-checked", "false");
+    button.onclick = () => {
+      const on = !(inputs & (1 << bit));
+      button.setAttribute("aria-checked", on);
+      setInput(bit, on);
+    };
+  } else {
+    const press = (on) => {
+      button.classList.toggle("down", on);
+      setInput(bit, on);
+    };
+    button.addEventListener("pointerdown", (event) => {
+      if (event.button) return;
+      button.setPointerCapture(event.pointerId);
+      press(true);
+    });
+    for (const type of ["pointerup", "pointercancel", "lostpointercapture", "blur"]) {
+      button.addEventListener(type, () => press(false));
+    }
+    button.addEventListener("contextmenu", (event) => event.preventDefault());
+    button.addEventListener("keydown", (event) => {
+      if (event.key === " " || event.key === "Enter") press(true);
+    });
+    button.addEventListener("keyup", () => press(false));
+  }
+}
+
+function drawLeds() {
+  machine.via.brightness().forEach((level, bit) => {
+    // The eye sees more light than there is when a LED blinks fast
+    const light = Math.sqrt(level).toFixed(2);
+    if (leds[bit].dataset.light === light) return;
+    leds[bit].dataset.light = light;
+    leds[bit].style.setProperty("--light", light);
+  });
+}
+
 const ram = $("ram").getContext("2d");
 const image = ram.createImageData(128, 128);
 const before = new Uint8Array(RAM_SIZE);
 const heat = new Uint8Array(RAM_SIZE);
 
 function drawMachine() {
-  const { mem, cpu } = machine;
+  const { mem, cpu, via } = machine;
   for (let i = 0, p = 0; i < RAM_SIZE; i++, p += 4) {
     const value = mem[i];
     if (value !== before[i]) {
@@ -173,12 +243,14 @@ function drawMachine() {
     Flags: flags.join(""),
     Cycles: cpu.cycles.toLocaleString("en"),
     "Data stack": (stack.length > 6 ? "… " : "") + stack.slice(-6).join(" ") || "empty",
+    "Port A": `${hex(via.portA, 2)}, DDRA ${hex(via.ddra, 2)}`,
+    "Port B": `${hex(via.portB, 2)}, DDRB ${hex(via.ddrb, 2)}`,
   };
   for (const [name, value] of Object.entries(values)) registers[name].textContent = value;
 }
 
 const registers = {};
-for (const name of ["PC", "A X Y", "SP", "Flags", "Cycles", "Data stack"]) {
+for (const name of ["PC", "A X Y", "SP", "Flags", "Cycles", "Data stack", "Port A", "Port B"]) {
   const dt = document.createElement("dt");
   dt.textContent = name;
   registers[name] = document.createElement("dd");
@@ -187,14 +259,17 @@ for (const name of ["PC", "A X Y", "SP", "Flags", "Cycles", "Data stack"]) {
 
 let last = performance.now();
 function frame(now) {
+  const cycles = (CLOCK * Math.max(0, Math.min(now - last, 100))) / 1000;
   if ($("speed").value === "1") {
-    machine.run((CLOCK * Math.max(0, Math.min(now - last, 100))) / 1000);
+    machine.rest(cycles - machine.run(cycles));
   } else {
     const end = performance.now() + 10;
     while (!machine.idle && performance.now() < end) machine.run(20000);
+    machine.rest(cycles);
   }
   last = now;
   drawScreen();
+  drawLeds();
   drawMachine();
   requestAnimationFrame(frame);
 }

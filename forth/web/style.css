@@ -52,7 +52,7 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template
 aside { grid-row: span 2; }
 #terminal {
   position: relative;
-  height: clamp(380px, calc(100dvh - 210px), 760px);
+  height: clamp(380px, calc(100dvh - 350px), 760px);
   overflow-y: auto;
   padding: 18px 20px;
   border: 10px solid #101114;
@@ -81,6 +81,35 @@ aside { grid-row: span 2; }
   resize: none;
   font-size: 16px;
 }
+#board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 8px 24px; align-items: center; margin-top: 12px; }
+#board p { margin: 0; font-size: 15px; }
+#pins { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); padding: 8px; border-radius: 6px; background: #101114; color: #ecebe4; }
+#pins > * { display: grid; justify-items: center; align-content: center; gap: 4px; font: 12px/1.2 var(--mono); }
+#pins i { display: block; }
+.led { padding-bottom: 6px; }
+.led i {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: color-mix(in srgb, #ff4a3d calc(var(--light, 0) * 100%), #4a1a1a);
+  box-shadow: 0 0 calc(var(--light, 0) * 14px) calc(var(--light, 0) * 3px) #ff4a3d;
+}
+#pins button {
+  min-height: 60px;
+  padding: 0;
+  border: 0;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#pins button:focus-visible { outline-color: #ff6b70; outline-offset: -2px; }
+.switch i { width: 18px; height: 32px; padding: 2px; border-radius: 3px; background: #44464f; }
+.switch i::before { content: ""; display: block; height: 14px; border-radius: 2px; background: #ecebe4; transform: translateY(14px); }
+.switch[aria-checked="true"] i { background: var(--lcd); }
+.switch[aria-checked="true"] i::before { transform: none; }
+.push i { width: 30px; height: 30px; margin: 1px; border: 5px solid #44464f; border-radius: 50%; background: #ecebe4; }
+.push.down i { background: #9a9a94; transform: scale(0.9); }
 #controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
 
 #examples { display: grid; margin-bottom: 12px; border-top: 1px solid var(--rail); }
@@ -105,7 +134,10 @@ footer { padding-block: 24px; }
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   aside { grid-row: auto; }
   aside { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-  #terminal { height: clamp(300px, 58dvh, 560px); }
+  #terminal { height: clamp(260px, 46dvh, 560px); }
+}
+@media (max-width: 640px) {
+  #board { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
   h1 { font-size: 32px; }

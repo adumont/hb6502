@@ -1,8 +1,9 @@
-// The computer: RAM, ROM and the console of the AlexForth emulator image
+// The computer: RAM, ROM, VIA and the console of the AlexForth emulator image
 //
 // SPDX-License-Identifier: GPL-3.0-only
 
 import { CPU65C02 } from "./cpu65c02.js";
+import { VIA65C22 } from "./via65c22.js";
 
 export const CLOCK = 1843200; // Hz, same as the real board
 
@@ -10,6 +11,9 @@ export const CLOCK = 1843200; // Hz, same as the real board
 const PUTC = 0xf001;
 const GETC = 0xf004;
 const ROM = 0x8000;
+// The same address as in the real board
+const VIA = 0x6000;
+const isVia = (addr) => (addr & 0xfff0) === VIA;
 
 export class Machine {
   constructor(rom, onOutput) {
@@ -21,14 +25,18 @@ export class Machine {
     this.idle = false;
     this.cpu = new CPU65C02(this);
     this.cpu.reset();
+    this.rested = 0; // cycles spent waiting for a key, not run by the CPU
+    this.via = new VIA65C22(() => this.cpu.cycles + this.rested);
   }
 
   read(addr) {
+    if (isVia(addr)) return this.via.read(addr & 0x0f);
     return addr === GETC ? this.getc() : this.mem[addr];
   }
 
   write(addr, value) {
-    if (addr < ROM) this.mem[addr] = value;
+    if (isVia(addr)) this.via.write(addr & 0x0f, value);
+    else if (addr < ROM) this.mem[addr] = value;
     else if (addr === PUTC) this.onOutput(value);
   }
 
@@ -59,10 +67,19 @@ export class Machine {
 
   /** Runs until it waits for input or that many cycles pass. Returns the cycles run */
   run(cycles) {
-    const { cpu } = this;
+    const { cpu, via } = this;
+    if (via.ier && via.irq()) this.idle = false;
     const start = cpu.cycles;
     const end = start + cycles;
-    while (!this.idle && cpu.cycles < end) cpu.step();
+    while (!this.idle && cpu.cycles < end) {
+      if (via.ier && via.irq()) cpu.irq();
+      cpu.step();
+    }
     return cpu.cycles - start;
+  }
+
+  /** While it waits for input the CPU is stopped, but the timers of the VIA go on */
+  rest(cycles) {
+    if (this.idle && cycles > 0) this.rested += Math.floor(cycles);
   }
 }
