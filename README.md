@@ -74,6 +74,8 @@ I have implemented my own FORTH kernel for this Homebrew 6502.
 
 ![](forth/imgs/Forth.png)
 
+**[Try it live in your browser](https://adumont.github.io/hb6502/)**, on an emulated 65C02. SKI combinators and a Lisp, both written in AlexFORTH, run there too.
+
 Read more here [hb6502/forth](https://github.com/adumont/hb6502/tree/main/forth#alexforth-for-6502).
 
 # Datasheets

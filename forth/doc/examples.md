@@ -9,7 +9,7 @@
   - [Exceptions (THROW / CATCH)](#exceptions-throw--catch)
   - [Free Memory](#free-memory)
 
-This page collects some random unclassified examples and code snippets of AlexFORTH code, and shows how to do some advanced things.
+This page collects some random unclassified examples and code snippets of AlexFORTH code, and shows how to do some advanced things. You can try them in the [Forth tab](https://adumont.github.io/hb6502/#forth) of the live emulator.
 
 ## Stack dump
 
@@ -61,7 +61,7 @@ ok
 `CHAR` is immediate, it relies on `KEY` and reads the next char, and commit it to the dictionary after a `CLIT` (when in compile mode). Interpret semantics is like `KEY`.
 
 ```
-: CHAR ?EXEC IF KEY ELSE LIT, CLIT KEY C, THEN ; IMMEDIATE
+: CHAR ?EXEC IF KEY ELSE COMPILE CLIT KEY C, THEN ; IMMEDIATE
 ```
 
 ### Ask for alfanumeric strings
@@ -203,7 +203,7 @@ OLD: TRACE 103 RP@ + @ 5 - >NAME SPACE .S CR ;
 ' TRACE IS (TRACE)
 
 \ Rewrite : to call (TRACE)
-: : CODE 4C C, LIT, COLON LIT, (TRACE) ] ;
+: : CODE 4C C, COMPILE COLON COMPILE (TRACE) ] ;
 ```
 
 How to use:
@@ -257,7 +257,7 @@ DEFER (TRACE)
 ' TRACE IS (TRACE)
 
 \ T: is an alternative : that will call (TRACE)
-: T: CODE 4C C, LIT, COLON LIT, (TRACE) ] ;
+: T: CODE 4C C, COMPILE COLON COMPILE (TRACE) ] ;
 ```
 
 How to use:
@@ -343,5 +343,5 @@ TEST-CATCH
 `FREE` will print the available memory (between the upper end of dictionary and the lower end of the local variable stack)
 
 ```
-: FREE BP @ 2+ HERE - DEC. .( BYTES FREE) CR ;
+: FREE BP @ 2+ HERE - DEC . .( BYTES FREE) CR ;
 ```
