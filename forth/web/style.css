@@ -68,6 +68,7 @@ aside { grid-row: span 2; }
 #cursor { background: var(--lcd-dim); }
 #terminal:focus-within #cursor { background: var(--lcd-text); color: var(--lcd); }
 #current { position: relative; }
+/* It stays in the line of the cursor, as the browser scrolls to it when typing */
 #keyboard {
   position: absolute;
   bottom: 0;
