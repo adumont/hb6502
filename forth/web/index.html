@@ -12,7 +12,7 @@
 <header>
   <div>
     <h1>AlexForth 6502</h1>
-    <p>The ROM of a homebrew 65C02 computer, running in your browser.</p>
+    <p>A Forth built in 6502 assembler and bootstrapped in Forth. SKI and Lisp are written in that Forth. It all runs here on an emulated 65C02.</p>
   </div>
   <nav id="flavours" aria-label="Language"></nav>
 </header>
@@ -48,6 +48,19 @@
       <p>The 16 KB of RAM, one dot per byte, from $0000 to $3FFF. They turn red when they change.</p>
     </section>
   </aside>
+  <section id="layers">
+    <h2>How it's built</h2>
+    <p>Each layer runs on the one below it.</p>
+    <ol>
+      <li>
+        <div><h3><a href="https://github.com/adumont/hb6502/blob/main/forth/ski.f">SKI</a></h3><p>Written in AlexForth. Combining functions compiles new Forth words.</p></div>
+        <div><h3><a href="https://github.com/adumont/hb6502/blob/main/forth/lisp.f">Lisp</a></h3><p>Written in AlexForth too, with the busiest routines in machine code.</p></div>
+      </li>
+      <li><div><h3><a href="https://github.com/adumont/hb6502/blob/main/forth/bootstrap.f">AlexForth, the Forth part</a></h3><p>IF, WHILE, constants, the decompiler and many more words, written in Forth. The assembler part compiles them when the ROM is built.</p></div></li>
+      <li><div><h3><a href="https://github.com/adumont/hb6502/blob/main/forth/forth.s">AlexForth, the assembler part</a></h3><p>The inner interpreter, the basic words and the compiler, in 65C02 assembler.</p></div></li>
+      <li><div><h3><a href="https://github.com/adumont/hb6502#hardware">The 65C02 computer</a></h3><p>A homebrew board with 16 KB of RAM and 32 KB of ROM. On this page, <a href="https://github.com/adumont/hb6502/blob/main/forth/web/cpu65c02.js">an emulator in JavaScript</a> takes its place.</p></div></li>
+    </ol>
+  </section>
 </main>
 <footer>
   <p>AlexForth is free software by Alexandre Dumont (GPL-3.0). <a href="https://github.com/adumont/hb6502">Source code and schematics</a></p>

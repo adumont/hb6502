@@ -32,6 +32,7 @@
 		- [Fibonacci Sequence (Double Version)](#fibonacci-sequence-double-version)
 		- [Cellular Automaton](#cellular-automaton)
 		- [SKI combinator calculus](#ski-combinator-calculus)
+		- [Lisp](#lisp)
 - [How to build](#how-to-build)
 	- [Build for the hardware](#build-for-the-hardware)
 	- [Build for py65 simulator](#build-for-py65-simulator)
@@ -539,6 +540,29 @@ Results are in hexadecimal by default: `0018` is 24 (4!) and `0078` is 120 (5!).
 Every calculation compiles new words in RAM. Run `GC` to free it (it also forgets the words you have defined), and `FREE` to see how much is left.
 
 See the [Y combinator guide](doc/Y-combinator-guide.md) to learn how recursion works here.
+
+### Lisp
+
+`lisp.f` is a small Lisp written in AlexForth, with closures, macros, tail calls and a garbage collector. It's not included by default. This builds a ROM with it and runs it in the emulator:
+
+```
+make lisp
+```
+
+Type `LISP` to enter, and `(bye)` to go back to Forth:
+
+```
+ok LISP
+AlexForth LISP. Free pairs: 2251
+> (define (fact n) (if (< n 2) 1 (* n (fact (- n 1)))))
+fact
+> (fact 7)
+5040
+> (mapcar fact '(1 2 3 4 5))
+(1 2 6 24 120)
+```
+
+You can also try it in the [web page](https://adumont.github.io/hb6502/#lisp). There are more examples in [demo.lisp](programs/demo.lisp), and the [Lisp guide](doc/lisp.md) explains the language and how it works inside.
 
 # How to build
 
