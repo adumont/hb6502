@@ -56,18 +56,28 @@ COPY \\ use the switches and buttons. Break stops it`,
       },
       {
         name: "Reaction game",
-        code: `FF 6003 C! \\ port A drives the LEDs
+        endless: true,
+        code: `\\ Hit the button under the light. The other 4 LEDs are the score
+VARIABLE SCORE VARIABLE SEED VARIABLE SW
+FF 6003 C! \\ port A drives the LEDs
 \\ Timer 1 sets bit 6 of 600D every millisecond
 40 600B C! 31 6004 C! 7 6005 C!
 : MS BEGIN 600D C@ 40 AND UNTIL 6004 C@ DROP ;
-: LEDS 6001 C! ;
 : BUTTONS 6000 C@ F AND ;
-: PAUSE 6008 C@ 8 * 3E8 + 0 DO MS LOOP ; \\ random
-: REACT 0 BEGIN MS 1+ BUTTONS UNTIL ;
-: RESULT DEC . .( ms) HEX ;
-: PLAY 0 LEDS PAUSE BUTTONS IF .( Too early!) ELSE
-FF LEDS REACT 0 LEDS RESULT THEN CR ;
-PLAY \\ press a button when the LEDs light up`,
+: SWITCHES 6000 C@ F0 AND ;
+: MOVED SWITCHES SW @ XOR ;
+: SHOW SCORE @ 10 * OR 6001 C! ;
+: RANDOM SEED @ 6255 * 3619 + 6008 C@ + SEED ! SEED 1+ C@ ;
+: LIGHT 1 RANDOM 3 AND 0 ?DO 2* LOOP ;
+: DARK 0 SHOW 12C 0 DO MS LOOP BEGIN BUTTONS 0= UNTIL ;
+: TIME 5DC SCORE @ 40 * - ; \\ faster and faster
+: WAIT 0 TIME 0 DO MS BUTTONS MOVED OR ?DUP IF NIP LEAVE THEN LOOP ;
+: ROUND DARK LIGHT DUP SHOW WAIT = IF 1 SCORE +! THEN ;
+: RESTART 0 SCORE ! SWITCHES SW ! ;
+: PLAY RESTART BEGIN ROUND MOVED 80 AND IF RESTART THEN
+MOVED SCORE @ F = OR UNTIL 0 SHOW
+SCORE @ F = IF .( You win! ) THEN .( Score: ) DEC SCORE @ . HEX CR ;
+PLAY \\ switch PB7 starts again, the others end the game`,
       },
     ],
   },
