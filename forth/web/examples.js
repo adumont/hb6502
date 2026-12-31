@@ -37,6 +37,38 @@ DEC 360 FACTORS HEX`,
         code: `: SQUARE DUP * ;
 SEE SQUARE`,
       },
+      {
+        name: "Running light",
+        code: `6001 CONSTANT PORTA
+FF 6003 C! \\ port A drives the LEDs
+: WAIT 400 0 DO LOOP ;
+: LEFT 7 0 DO DUP PORTA C! WAIT 2* LOOP ;
+: RIGHT 7 0 DO DUP PORTA C! WAIT 2/ LOOP ;
+: RUN 1 3 0 DO LEFT RIGHT LOOP PORTA C! ;
+RUN`,
+      },
+      {
+        name: "Switches and buttons to LEDs",
+        endless: true,
+        code: `FF 6003 C! \\ port A drives the LEDs
+: COPY BEGIN 6000 C@ 6001 C! AGAIN ;
+COPY \\ use the switches and buttons. Break stops it`,
+      },
+      {
+        name: "Reaction game",
+        code: `FF 6003 C! \\ port A drives the LEDs
+\\ Timer 1 sets bit 6 of 600D every millisecond
+40 600B C! 31 6004 C! 7 6005 C!
+: MS BEGIN 600D C@ 40 AND UNTIL 6004 C@ DROP ;
+: LEDS 6001 C! ;
+: BUTTONS 6000 C@ F AND ;
+: PAUSE 6008 C@ 8 * 3E8 + 0 DO MS LOOP ; \\ random
+: REACT 0 BEGIN MS 1+ BUTTONS UNTIL ;
+: RESULT DEC . .( ms) HEX ;
+: PLAY 0 LEDS PAUSE BUTTONS IF .( Too early!) ELSE
+FF LEDS REACT 0 LEDS RESULT THEN CR ;
+PLAY \\ press a button when the LEDs light up`,
+      },
     ],
   },
   ski: {
@@ -143,6 +175,14 @@ DEC CN FOUR FACT_FN Z ) ))) . HEX`,
 (define S (lambda (x) (lambda (y) (lambda (z) ((x z) (y z))))))
 (define I ((S K) K))
 (I 'hello)`,
+      },
+      {
+        name: "Count on the LEDs",
+        code: `(poke $6003 255) ; port A drives the LEDs
+(defun count (n)
+  (poke $6001 n)
+  (if (< n 64) (count (+ n 1)) n))
+(count 0)`,
       },
     ],
   },

@@ -4,8 +4,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { CPU65C02 } from "./cpu65c02.js";
 import { FLAVOURS } from "./examples.js";
-import { Machine } from "./machine.js";
+import { CLOCK, Machine } from "./machine.js";
 import { ROMS } from "./roms.js";
+import { VIA65C22 } from "./via65c22.js";
 
 const ORG = 0x1000;
 
@@ -53,6 +54,112 @@ test("cycles", () => {
   assert.equal(exec([0x9d, 0xff, 0x20], { x: 1 }).cycles, 5);
 });
 
+function via() {
+  let now = 0;
+  const chip = new VIA65C22(() => now);
+  return Object.assign(chip, { wait: (cycles) => { now += cycles; } });
+}
+
+test("VIA ports", () => {
+  const v = via();
+  v.write(1, 0xa5);
+  assert.equal(v.read(1), 0); // all are inputs after a reset
+  v.write(3, 0x0f);
+  assert.equal(v.read(1), 0x05);
+  v.setInputs(0x81);
+  v.write(0, 0x06);
+  v.write(2, 0x03);
+  assert.equal(v.read(0), 0x82); // PB0 is an output now
+});
+
+test("VIA timer 1", () => {
+  const v = via();
+  v.write(4, 100);
+  v.write(5, 0);
+  v.wait(100);
+  assert.deepEqual([v.read(13), v.read(5)], [0, 0]);
+  v.wait(1);
+  assert.equal(v.read(13), 0x40);
+  assert.equal(v.read(4), 0xff); // goes on from $FFFF, and reading it clears the flag
+  assert.equal(v.read(13), 0);
+  v.wait(0x20000);
+  assert.equal(v.read(13), 0); // one shot
+
+  // Free running: the same at once or cycle by cycle
+  const [a, b] = [via(), via()];
+  for (const chip of [a, b]) {
+    chip.write(11, 0xc0);
+    chip.write(4, 5);
+    chip.write(5, 0);
+  }
+  let toggles = 0;
+  for (let i = 1; i <= 70; i++) {
+    const before = b.pb7;
+    b.wait(1);
+    b.update();
+    if (b.pb7 !== before) {
+      assert.equal(i % 7, 6); // N + 1, and then every N + 2
+      toggles++;
+    }
+  }
+  a.wait(70);
+  a.update();
+  assert.equal(toggles, 10);
+  assert.deepEqual([a.t1, a.pb7, a.ifr], [b.t1, b.pb7, b.ifr]);
+});
+
+test("VIA timer 2", () => {
+  const v = via();
+  v.write(8, 2);
+  v.write(9, 1);
+  v.wait(0x103);
+  assert.equal(v.read(13), 0x20);
+  v.write(11, 0x20); // counts pulses in PB6
+  v.write(8, 1);
+  v.write(9, 0);
+  v.wait(1000);
+  for (const flag of [0, 0x20]) {
+    v.setInputs(0x40);
+    v.setInputs(0);
+    assert.equal(v.read(13), flag);
+  }
+});
+
+test("VIA interrupts", () => {
+  const v = via();
+  v.write(14, 0xc0);
+  v.write(4, 10);
+  v.write(5, 0);
+  assert.ok(!v.irq());
+  v.wait(11);
+  assert.ok(v.irq());
+  assert.equal(v.read(13), 0xc0);
+  v.write(13, 0x40);
+  assert.ok(!v.irq());
+  v.write(14, 0x40);
+  assert.equal(v.read(14), 0x80);
+});
+
+test("the timers go on while waiting for a key, and IRQ reaches the CPU", () => {
+  const rom = new Uint8Array(0x8000);
+  rom.set([0xad, 0x04, 0xf0, 0xf0, 0xfb]); // $8000: LDA $F004, BEQ $8000
+  rom.set([0xe6, 0x10, 0x8d, 0x0d, 0x60, 0x40], 0x100); // $8100: INC $10, STA $600D, RTI
+  rom.set([0x00, 0x80, 0x00, 0x81], 0x7ffc);
+  const machine = new Machine(rom, () => {});
+  machine.run(100);
+  assert.ok(machine.idle);
+  machine.cpu.p &= ~4;
+  machine.cpu.a = 0xff;
+  machine.via.write(14, 0xc0);
+  machine.via.write(5, 1);
+  machine.rest(200);
+  assert.equal(machine.run(100), 0);
+  machine.rest(1000);
+  machine.cpu.a = 0xff;
+  machine.run(100);
+  assert.equal(machine.mem[0x10], 1);
+});
+
 // What each example has to print at the end
 const EXPECTED = {
   "Hello world": /\nHello World!\nok $/,
@@ -60,6 +167,8 @@ const EXPECTED = {
   Fibonacci: /\n46368 ok $/,
   "Factors of a number": /\n1 2 3 4 5 6 8 9 10 12 15 18 20 24 30 36 40 45 60 72 90 120 180 360 ok $/,
   "Decompile a word": /COLON\n.* DUP\n.* \*\n.* EXIT\nok $/,
+  "Running light": /\nok $/,
+  "Reaction game": /^(\d+) ms\nok $/,
   "Identity from S and K": /\nTRUE ok $/,
   "Boolean logic": /\nFALSE ok .*\nFALSE ok .*\nTRUE ok $/,
   "Two plus three": /\n0005 ok $/,
@@ -73,6 +182,7 @@ const EXPECTED = {
   "Prime numbers": /\n\(2 3 5 7 11 13 17 19 23 29 31 37 41 43 47\)\n> $/,
   "Towers of Hanoi": /\n(\(\w+ -> \w+\)\n){7}nil\n> $/,
   "SKI, now in Lisp": /\nhello\n> $/,
+  "Count on the LEDs": /\n64\n> $/,
 };
 
 for (const [name, { start, examples }] of Object.entries(FLAVOURS)) {
@@ -88,8 +198,44 @@ for (const [name, { start, examples }] of Object.entries(FLAVOURS)) {
     };
     assert.match(send(start), /ALEXFORTH/);
     // All in the same machine, twice, as somebody may click on them in any order
-    for (const { name: title, code } of [...examples, ...examples]) {
+    for (const { name: title, code, endless } of [...examples, ...examples]) {
+      if (endless) continue; // tested below
+      if (title === "Reaction game") {
+        await t.test(title, () => {
+          const { via } = machine;
+          machine.send(code + "\n");
+          const waitFor = (leds) => {
+            for (let i = 0; via.portA !== leds; i++) {
+              assert.ok(i < 10000, `The LEDs are ${via.portA}`);
+              machine.run(1000);
+            }
+          };
+          waitFor(0); // the previous example leaves one on
+          waitFor(0xff);
+          machine.run(0.25 * CLOCK);
+          via.setInputs(0x02);
+          const result = send("");
+          via.setInputs(0);
+          assert.match(result, EXPECTED[title]);
+          const [, ms] = EXPECTED[title].exec(result);
+          assert.ok(Math.abs(ms - 250) < 4, ms);
+        });
+        continue;
+      }
       await t.test(title, () => assert.match(send(code + "\n"), EXPECTED[title]));
+    }
+    if (name === "forth") {
+      await t.test("Switches and buttons to LEDs", () => {
+        const { code } = examples.find(({ endless }) => endless);
+        machine.send(code + "\n");
+        for (const value of [0x91, 0x0f, 0x00]) {
+          machine.via.setInputs(value);
+          machine.run(5e6);
+          assert.equal(machine.via.portA, value);
+        }
+        machine.nmi();
+        send("");
+      });
     }
     await t.test("break stops a program", () => {
       machine.send(name === "lisp" ? "(while t)\n" : ": FOREVER BEGIN AGAIN ; FOREVER\n");

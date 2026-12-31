@@ -21,6 +21,13 @@
     <div id="terminal">
       <div id="lines"></div><div id="current"><span id="before"></span><span id="cursor"> </span><textarea id="keyboard" aria-label="Terminal input" rows="1" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea></div>
     </div>
+    <section id="board" aria-labelledby="board-title">
+      <div id="board-text">
+        <h2 id="board-title">LEDs, switches and buttons</h2>
+        <p>Wired to the 65C22 VIA at $6000. LEDs show port A, the rest is on port B. <a href="https://github.com/adumont/hb6502/blob/main/forth/web/VIA.md">How to use them</a></p>
+      </div>
+      <div id="pins"></div>
+    </section>
     <div id="controls">
       <label for="speed">Clock</label>
       <select id="speed">
@@ -57,7 +64,7 @@
       </li>
       <li><div><h3><a href="https://github.com/adumont/hb6502/blob/main/forth/bootstrap.f">AlexForth, the Forth part</a></h3><p>IF, WHILE, constants, the decompiler and many more words, written in Forth. The assembler part compiles them when the ROM is built.</p></div></li>
       <li><div><h3><a href="https://github.com/adumont/hb6502/blob/main/forth/forth.s">AlexForth, the assembler part</a></h3><p>The inner interpreter, the basic words and the compiler, in 65C02 assembler.</p></div></li>
-      <li><div><h3><a href="https://github.com/adumont/hb6502#hardware">The 65C02 computer</a></h3><p>A homebrew board with 16 KB of RAM and 32 KB of ROM. On this page, <a href="https://github.com/adumont/hb6502/blob/main/forth/web/cpu65c02.js">an emulator in JavaScript</a> takes its place.</p></div></li>
+      <li><div><h3><a href="https://github.com/adumont/hb6502#hardware">The 65C02 computer</a></h3><p>A homebrew board with 16 KB of RAM, 32 KB of ROM and a 65C22 VIA. On this page, <a href="https://github.com/adumont/hb6502/blob/main/forth/web/cpu65c02.js">an emulator in JavaScript</a> takes its place.</p></div></li>
     </ol>
   </section>
 </main>
