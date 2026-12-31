@@ -44,7 +44,7 @@
 
 # Introduction
 
-This page is about AlexForth, my own implementation of FORTH for my Homebrew 6502 SBC.
+This page is about AlexForth, my own implementation of FORTH for my Homebrew 6502 SBC. You can [try it live](https://adumont.github.io/hb6502/) in your browser.
 
 ![](./imgs/Forth.png) *(screenshot taken in Cool Retro Term)*
 
@@ -355,20 +355,23 @@ The cost of the two stages compilation is a slower compilation time, as it needs
 
 # Try it live!
 
-You can use my Forth here [AlexForth in Replit](https://replit.com/@AlexandreDumon1/Alex-Forth) (it might not be the latest version).
+**[AlexForth runs in your browser](https://adumont.github.io/hb6502/)**, on an emulated 65C02. There's a tab for each language:
 
-There is also a web page with a 65C02 emulator in JavaScript: https://adumont.github.io/hb6502/. It's in the [web](web) folder, and it's published from `main` by a GitHub workflow. It runs the same ROM as `make run`, and two more with SKI and the [LISP](doc/lisp.md) included. There's no server side. To try it, run `make serve` and open http://localhost:8000. `make test-web` tests the emulator and the examples of the page (it needs node).
+- [Forth](https://adumont.github.io/hb6502/#forth): the same ROM as `make run`
+- [SKI](https://adumont.github.io/hb6502/#ski): with the [SKI combinators](#ski-combinator-calculus)
+- [Lisp](https://adumont.github.io/hb6502/#lisp): with the [Lisp](#lisp) written in AlexForth
+
+The page is in the [web](web) folder, and a GitHub workflow publishes it from `main`. To run it locally, use `make serve` and open http://localhost:8000. `make test-web` tests the emulator and the examples of the page (it needs node).
 
 Notice:
 - It's not ANS Forth, but my own incomplete and free implementation
 - At this moment, it only supports integers Math
 - Words are case sensitive! (all default words defined in CAPS, for example SWAP, DUP, DROP... )
 - There is NO stack underflow/overflow checking at all. So you can easily mess everything :). Don't worry. Just reset and start again!
-- Android user, on mobile I find some keyboard mess with Repl.it. Try disabling all keyboard predictions and auto-typing features
 
 ## Examples
 
-Here are some very simple examples. For more advanced example and tecniques, see [examples.md](doc/examples.md).
+Here are some very simple examples. You can type them in the [Forth tab](https://adumont.github.io/hb6502/#forth) of the live emulator. For more advanced example and tecniques, see [examples.md](doc/examples.md).
 
 ### Hello world
 
@@ -483,9 +486,9 @@ This version will compute Fib(N) using Doubles (2 cells integers). It is capable
 
 : Dnext-fib 2DUP 2ROT D+ ;
 
-: fib-seq 1+ 0 DUP DUP . D. CRLF
+: fib-seq 1+ 0 DUP DUP . D. CR
   DUP IF 0 0 0 1 0 2ROT DROP 1 DO
-  Dnext-fib 2DUP I . D. CRLF LOOP 2SWAP ELSE
+  Dnext-fib 2DUP I . D. CR LOOP 2SWAP ELSE
   0 0 THEN DROP DROP ;
 ```
 
@@ -515,7 +518,7 @@ Code here: [Cellular Automaton in (my) FORTH](https://gist.github.com/adumont/5e
 
 ### SKI combinator calculus
 
-`ski.f` adds the S, K and I combinators, plus booleans, Church numerals and recursion built on top of them. It's not included by default, see [Build flags](#build-flags):
+`ski.f` adds the S, K and I combinators, plus booleans, Church numerals and recursion built on top of them. Try it in the [SKI tab](https://adumont.github.io/hb6502/#ski) of the live emulator. It's not included by default in the ROM, see [Build flags](#build-flags):
 
 ```
 make run FPPFLAGS="-DBOOTSTRAP_SKI -DBOOTSTRAP_TEST_SKI"
@@ -543,7 +546,7 @@ See the [Y combinator guide](doc/Y-combinator-guide.md) to learn how recursion w
 
 ### Lisp
 
-`lisp.f` is a small Lisp written in AlexForth, with closures, macros, tail calls and a garbage collector. It's not included by default. This builds a ROM with it and runs it in the emulator:
+`lisp.f` is a small Lisp written in AlexForth, with closures, macros, tail calls and a garbage collector. Try it in the [Lisp tab](https://adumont.github.io/hb6502/#lisp) of the live emulator. It's not included by default in the ROM. This builds a ROM with it and runs it in the emulator:
 
 ```
 make lisp
@@ -562,7 +565,7 @@ fact
 (1 2 6 24 120)
 ```
 
-You can also try it in the [web page](https://adumont.github.io/hb6502/#lisp). There are more examples in [demo.lisp](programs/demo.lisp), and the [Lisp guide](doc/lisp.md) explains the language and how it works inside.
+There are more examples in [demo.lisp](programs/demo.lisp), and the [Lisp guide](doc/lisp.md) explains the language and how it works inside.
 
 # How to build
 

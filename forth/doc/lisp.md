@@ -4,7 +4,9 @@
 
 ## Running it
 
-There are two ways of using it:
+The quickest way is the [Lisp tab](https://adumont.github.io/hb6502/#lisp) of the live emulator, in your browser.
+
+There are two ways of using it in your own build:
 
 | | How | Free pairs |
 |---|---|---|
@@ -23,7 +25,7 @@ fact
 > (bye)
 ```
 
-See [programs/demo.lisp](../programs/demo.lisp) for more examples: quicksort, primes, Hanoi, SKI combinators, Church numerals...
+See [programs/demo.lisp](../programs/demo.lisp) for more examples to load in the [live emulator](https://adumont.github.io/hb6502/#lisp): quicksort, primes, Hanoi, SKI combinators, Church numerals...
 
 If a program hangs, trigger the NMI (ESC in the emulator) and type `LISP` again.
 

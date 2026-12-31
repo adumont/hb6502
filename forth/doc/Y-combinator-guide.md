@@ -3,7 +3,8 @@
 How recursion works with the combinators of [`ski.f`](../ski.f), and why the
 textbook definitions need a small change to run on an eager evaluator.
 
-To try the examples, build with the SKI words enabled (from `forth/`):
+You can try the examples in the [SKI tab](https://adumont.github.io/hb6502/#ski) of the live emulator. To run
+them in your own ROM, build with the SKI words enabled (from `forth/`):
 
 ```sh
 make run FPPFLAGS="-DBOOTSTRAP_SKI -DBOOTSTRAP_TEST_SKI"
